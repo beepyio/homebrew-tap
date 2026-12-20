@@ -1,0 +1,102 @@
+name: Follow beepy releases
+
+# Once a day (and by hand): reads the newest release of beepyio/beepy-cli and, when its beepy.rb differs from
+# Formula/beepy.rb, opens a pull request with it. beepy-cli holds no credential for this repository; this workflow uses
+# only its own token. Before the pull request, the formula is checked against the release: the version is the tag's, every
+# download URL points at that tag, and every sha256 is the one in the release's SHA256SUMS.
+# Needs the Actions setting "Allow GitHub Actions to create and approve pull requests". Pull requests opened with the
+# workflow token start no workflow.
+on:
+  schedule:
+    - cron: "37 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: follow-releases
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update the beepy formula
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: beepyio/beepy-cli
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read the newest release
+        id: release
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --repo "$SOURCE" --json tagName --jq .tagName)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::unexpected release tag $tag"; exit 1; }
+          dir="$RUNNER_TEMP/release"
+          gh release download "$tag" --repo "$SOURCE" --pattern beepy.rb --pattern SHA256SUMS --dir "$dir"
+          { echo "tag=$tag"; echo "version=${tag#v}"; echo "dir=$dir"; } >> "$GITHUB_OUTPUT"
+
+      - name: Compare with Formula/beepy.rb
+        id: compare
+        env:
+          DIR: ${{ steps.release.outputs.dir }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if cmp -s "$DIR/beepy.rb" Formula/beepy.rb; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Formula/beepy.rb is already the one from $TAG." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check the formula against the release
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          DIR: ${{ steps.release.outputs.dir }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          rb="$DIR/beepy.rb"
+          ruby -c "$rb" > /dev/null
+          grep -qxF "  version \"$VERSION\"" "$rb" || { echo "::error::beepy.rb does not say version $VERSION"; exit 1; }
+          base="https://github.com/$SOURCE/releases/download/$TAG/"
+          urls=$(grep -oE 'url "[^"]+"' "$rb" | cut -d'"' -f2)
+          sums=$(grep -oE 'sha256 "[0-9a-f]{64}"' "$rb" | cut -d'"' -f2)
+          [ "$(wc -l <<< "$urls")" -eq 4 ] && [ "$(wc -l <<< "$sums")" -eq 4 ] || { echo "::error::beepy.rb must have 4 urls and 4 sha256"; exit 1; }
+          paste -d' ' <(echo "$urls") <(echo "$sums") | while read -r url sum; do
+            [[ "$url" == "$base"* ]] || { echo "::error::$url is not a download of $TAG"; exit 1; }
+            file=${url#"$base"}
+            grep -qxF "$sum  $file" "$DIR/SHA256SUMS" || { echo "::error::sha256 of $file does not match SHA256SUMS"; exit 1; }
+          done
+
+      - name: Open the pull request
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          DIR: ${{ steps.release.outputs.dir }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          branch="beepy-$VERSION"
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "Branch $branch already exists (its pull request is open, or delete the branch to open a new one)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          cp "$DIR/beepy.rb" Formula/beepy.rb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add Formula/beepy.rb
+          git commit -m "feat: update beepy to $VERSION"
+          git push origin "$branch"
+          gh pr create --base "${GITHUB_REF_NAME}" --head "$branch" --title "feat: update beepy to $VERSION" \
+            --body "beepy.rb from https://github.com/$SOURCE/releases/tag/$TAG, checked against its SHA256SUMS."
+          echo "Opened a pull request with beepy $VERSION." >> "$GITHUB_STEP_SUMMARY"

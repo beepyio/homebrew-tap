@@ -2,7 +2,7 @@
 class Beepy < Formula
   desc "Send posts and asks from the command line to you and your team in the Beepy app"
   homepage "https://github.com/beepyio/beepy-cli"
-  version "0.2.0"
+  version "0.2.1"
   license "MIT"
 
   livecheck do
@@ -12,23 +12,23 @@ class Beepy < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/beepyio/beepy-cli/releases/download/v0.2.0/beepy-darwin-arm64.tar.gz"
-      sha256 "69db9fd34db6133b2139cf5efc28178078558750108c9901bc338af58777fae0"
+      url "https://github.com/beepyio/beepy-cli/releases/download/v0.2.1/beepy-darwin-arm64.tar.gz"
+      sha256 "f83477907d32bfee025c54f38098a976b9065d72b3b876e6c481252140dd3d37"
     end
     on_intel do
-      url "https://github.com/beepyio/beepy-cli/releases/download/v0.2.0/beepy-darwin-x64.tar.gz"
-      sha256 "c526366fe562ee740885ef645c1ba5cbcec75faf0e0d9ca752c02a546d7da0f2"
+      url "https://github.com/beepyio/beepy-cli/releases/download/v0.2.1/beepy-darwin-x64.tar.gz"
+      sha256 "4fe321975750e384543594227e5ddd15f3ce5282e31900ce4b479ef27861a462"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/beepyio/beepy-cli/releases/download/v0.2.0/beepy-linux-arm64.tar.gz"
-      sha256 "2223140841fd431b9fd48296cf12d22abc5a60865e8fba76ad3929642bcfd6e6"
+      url "https://github.com/beepyio/beepy-cli/releases/download/v0.2.1/beepy-linux-arm64.tar.gz"
+      sha256 "9c0fa19c4f413dde4a044e26b6384d55a3db371da5cae420ea661c107fca2731"
     end
     on_intel do
-      url "https://github.com/beepyio/beepy-cli/releases/download/v0.2.0/beepy-linux-x64.tar.gz"
-      sha256 "73277869b0b3ebf9f53782a6c149c25d86dcffc5e9795ca3950f90e1a8e8b5ce"
+      url "https://github.com/beepyio/beepy-cli/releases/download/v0.2.1/beepy-linux-x64.tar.gz"
+      sha256 "3a6ebb1f4250ad039f047b5670a16e0900826f5b62e9b727fc926c373318d3e5"
     end
   end
 
